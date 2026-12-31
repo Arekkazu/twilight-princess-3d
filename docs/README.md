@@ -3,6 +3,8 @@
 The [README](../README.md) describes the game and how to install it. These guides describe
 the port.
 
+**Old 3DS test of this fork:** [notas en español](old3ds/README.md) and [bitácora](old3ds/BITACORA.md).
+
 ## Playing
 
 | Guide | For |

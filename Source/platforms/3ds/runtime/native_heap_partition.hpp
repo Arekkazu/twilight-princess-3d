@@ -2,7 +2,11 @@
 #include <cstdint>
 #include <string_view>
 namespace dusk::native::heap64 {
+#if defined(DUSK_OLD3DS) // runtime/memory_budget.hpp
+inline constexpr std::uint32_t minSystem=9*1024*1024,maxGame=7*1024*1024;
+#else
 inline constexpr std::uint32_t minSystem=16*1024*1024,maxGame=12*1024*1024;
+#endif
 // Explicit private experiment; absent/zero preserves the exact original split.
 // Decimal only, bounded before multiply. No whitespace, NUL or trailing data.
 inline bool parse(std::string_view text,std::uint32_t& out){

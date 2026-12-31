@@ -932,6 +932,8 @@ int mDoMch_Create() {
     JFWSystem::setFifoBufSize(0xA0000);
     #if DEBUG
     JFWSystem::setAramAudioBufSize(0xB00000);
+    #elif defined(DUSK_TARGET_3DS)
+    JFWSystem::setAramAudioBufSize(dusk::native::budget::audioAramBytes);
     #else
     JFWSystem::setAramAudioBufSize(0xA00000);
     #endif

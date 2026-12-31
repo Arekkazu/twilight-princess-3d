@@ -13,6 +13,9 @@
 #include "m_Do/m_Do_Reset.h"
 #include "m_Do/m_Do_dvd_thread.h"
 #if defined(DUSK_TARGET_3DS)
+#include "../../platforms/3ds/runtime/memory_budget.hpp"
+#endif
+#if defined(DUSK_TARGET_3DS)
 #include "d/d_native_logic.h"
 #endif
 
@@ -136,7 +139,9 @@ static void mDoAud_Create() {
 #endif
         if (g_mDoAud_audioHeap != NULL) {
             s32 groupID = JKRGetCurrentHeap()->changeGroupID(5);
-#if PLATFORM_GCN
+#if defined(DUSK_TARGET_3DS)
+            const int audioMemSize = dusk::native::budget::audioAramBytes;
+#elif PLATFORM_GCN
             const int audioMemSize = 0xA00000;
 #else
             const int audioMemSize = 0xB00000;

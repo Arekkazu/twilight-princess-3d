@@ -12,6 +12,7 @@
 !/Tools/
 !/docs/
 !/assets/
+!/shell.nix
 
 # Local repository metadata and generated files
 .git

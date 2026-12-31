@@ -110,6 +110,10 @@ bool fileExists(const char* path) {
 void configure(void* target, std::uint32_t flags) {
     mainTarget = static_cast<C3D_RenderTarget*>(target);
     transfer = flags;
+#if defined(DUSK_OLD3DS)
+    OSReport("Native stereo 3D: off (Old 3DS test)\n");
+    return;
+#endif
     if (fileExists("sdmc:/3ds/zeldatp/stereo-off.txt")) {
         OSReport("Native stereo 3D: off (stereo-off.txt)\n");
         return;
@@ -176,7 +180,7 @@ void unlinkTop() {
 }
 
 namespace {
-float popShare() { return settings.pop / settings.pixels; }
+float popShare() { return seen.behind ? 0.f : settings.pop / settings.pixels; }
 // The view depth of the nearest thing on the screen: what the last picture
 // left in the depth buffer (the GPU is idle and the clear not sent yet), and
 // the water, which writes no depth.
@@ -201,11 +205,9 @@ void beginFrame() {
     presentation::paired=false;
     ++allPictures;
     eyeFailuresAtBegin=eyeFailures();
-    if (!configured) {
-        frameStereo = false;
-        return;
-    }
-    float slider = osGet3DSliderState();
+    // New 2DS XL has only the main target. It still needs the second
+    // instant in 60 Hz mode, just like a 3DS with its slider down.
+    float slider = configured ? osGet3DSliderState() : 0.f;
 #if defined(DUSK_GAME_DIAGNOSTICS)
     if(monoProbe.load(std::memory_order_relaxed))slider=0.f;
 #endif
@@ -230,7 +232,7 @@ void beginFrame() {
 #if defined(DUSK_PICA_GAME_DRAW)
     // A picture has two eyes or two instants, never both: with the slider up
     // the game runs at 30 pictures a second.
-    presentation::paired = presentation::requested && !want && linked && guard &&
+    presentation::paired = presentation::requested && !want && linked && mainTarget && guard &&
                             !gpuCanaryWatchesDraws() && !reducedSceneRequested();
 #endif
     if (!want) separation = 0.f;
@@ -327,7 +329,8 @@ void limitRecord(float nearest) { recordNearest = nearest; }
 float recordBound() { return frameStereo ? convergence.value / (1.f + popShare()) : 0.f; }
 Eye drawnEye() {
     Eye e = eye();
-    if (recordNearest > 0.f) e.convergence = std::min(e.convergence, recordNearest * (1.f + popShare()));
+    if (recordNearest == skyAtInfinity) e.convergence = 0.f;
+    else if (recordNearest > 0.f) e.convergence = std::min(e.convergence, recordNearest * (1.f + popShare()));
     return e;
 }
 ClipSpace::ClipSpace(const float* projection) {

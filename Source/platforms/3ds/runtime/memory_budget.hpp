@@ -25,7 +25,16 @@ inline constexpr std::uint32_t j2dExtraBytes = 128 * 1024;
 // bytes. The full 2 MiB reduction lands in this heap, leaving about 8 MiB
 // sampled free. The default split still leaves at least 16 MiB in System.
 // Plus the J2D heap's extra bytes above.
+#if defined(DUSK_OLD3DS)
+// The Old 3DS test: 80 MB mode, 83,886,080 bytes. In the 96 MB mode the HOME
+// Menu asks for 13 MB of the 12 MB it is left and crashes (2026-12-30). 5 MiB
+// less for Game and 7 for System/Zelda, which used 8.6 MiB at most above.
+inline constexpr std::uint32_t old3dsGameCut = 5 * MiB;
+inline constexpr std::uint32_t gameArenaBytes = 26 * MiB + j2dExtraBytes;
+#else
+inline constexpr std::uint32_t old3dsGameCut = 0;
 inline constexpr std::uint32_t gameArenaBytes = 38 * MiB + j2dExtraBytes;
+#endif
 
 // Compare two fixed splits in the same application region. The alternative
 // returns 3 MiB to libc and 1 MiB to Archive from the Game reservation.
@@ -37,10 +46,21 @@ inline Split startupSplit=Split::normal; // Set once before arena creation.
 inline constexpr Split startupSplit=Split::normal;
 #endif
 constexpr std::uint32_t arenaFor(Split s){return gameArenaBytes-(s==Split::balanced?3*MiB:0);}
-constexpr std::uint32_t gameFor(Split s){return (s==Split::balanced?8u:12u)*MiB;}
+constexpr std::uint32_t gameFor(Split s){return (s==Split::balanced?8u:12u)*MiB-old3dsGameCut;}
 constexpr std::uint32_t archiveExtra(Split s){return s==Split::balanced?MiB:0;}
 static_assert(gameFor(Split::control)-gameFor(Split::balanced)==
               arenaFor(Split::control)-arenaFor(Split::balanced)+archiveExtra(Split::balanced));
+
+// ARAM and its first part, the sounds. A sound bank that finds no room is not
+// loaded and stays silent (JASWaveArc::load). The Old 3DS test keeps room for
+// the streamed music and next to no bank: the three that always stay take 7.3 MB.
+inline constexpr std::uint32_t originalAudioAramBytes = 10 * MiB;
+#if defined(DUSK_OLD3DS)
+inline constexpr std::uint32_t audioAramBytes = MiB / 2;
+#else
+inline constexpr std::uint32_t audioAramBytes = originalAudioAramBytes;
+#endif
+inline constexpr std::uint32_t aramBytes = 16 * MiB - originalAudioAramBytes + audioAramBytes;
 
 // The libc heap: the game arena, the 16 MiB ARAM stand-in, and every native
 // allocation (8.5 MB at zone 102; the break peaked 28.7 MB above the arena).
@@ -58,7 +78,9 @@ static_assert(gameFor(Split::control)-gameFor(Split::balanced)==
 // counting run leave free (never claimed 4.5 MB, linear free 14 MB there).
 // DUSK_PGO=use: the profile-guided image is about 1.3 MB longer (hot loops
 // unrolled and peeled, hot calls inlined); 1 MiB of it comes from here.
-#if defined(DUSK_PGO_GENERATE)
+#if defined(DUSK_OLD3DS)
+inline constexpr std::uint32_t libcHeapBytes = 42 * MiB;
+#elif defined(DUSK_PGO_GENERATE)
 inline constexpr std::uint32_t libcHeapBytes = 73 * MiB;
 #elif defined(DUSK_PGO_USE)
 inline constexpr std::uint32_t libcHeapBytes = 74 * MiB;
@@ -80,11 +102,17 @@ inline constexpr std::uint32_t libcHeapBytes = 75 * MiB;
 // reads them (median 1.78 MB, largest 10.3; more come while there is room).
 // Paid by the region's 7 MB that nothing used. A sixth would hold two more
 // archives and leave no room for the function profiler's image.
-#if defined(DUSK_PGO_GENERATE)
+#if defined(DUSK_OLD3DS) // No second core to read ahead on.
+inline constexpr std::uint32_t readAheadBytes = 0;
+inline constexpr std::uint32_t linearHeapBytes = 21 * MiB - 256 * 1024;
+#elif defined(DUSK_PGO_GENERATE)
 inline constexpr std::uint32_t readAheadBytes = 0;
 inline constexpr std::uint32_t linearHeapBytes = 18 * MiB;
 #else
-inline constexpr std::uint32_t readAheadBytes = 5 * MiB;
+// Keep the launch margin at least as large as v1.0's (~2 MiB) even in
+// the non-PGO build. Only speculative model loads share this reservation.
+// Live rendering retains all 24 MiB and libc keeps the same heap.
+inline constexpr std::uint32_t readAheadBytes = 4 * MiB;
 inline constexpr std::uint32_t linearHeapBytes = 24 * MiB + readAheadBytes;
 #endif
 
@@ -96,5 +124,5 @@ inline constexpr std::uint32_t staticGeometryBytes = 3 * MiB;
 
 inline constexpr std::uint32_t mainStackBytes = 256 * 1024;
 
-static_assert(gameArenaBytes + 16 * MiB + mainStackBytes < libcHeapBytes);
+static_assert(gameArenaBytes + aramBytes + mainStackBytes < libcHeapBytes);
 }
