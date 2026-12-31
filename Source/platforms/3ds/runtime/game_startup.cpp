@@ -2719,7 +2719,7 @@ int runOriginalGame(){
     const auto telemetryReady = svcGetSystemTick();
     // Preserve the safety limit from a previous model-shadow failure.
     if(prefs::load(native_effects::shadows,!options.present("gyro-off.txt"),gpuCanaryShadowRefused()))
-        OSReport("Native options: options.cfg created with the defaults\n");
+        OSReport("Native options: %s created with the defaults\n",prefs::path);
     native_effects::shadows=prefs::current.shadows;
     if(prefs::shadowLimit==1)OSReport("Native shadows: guarded (maximum: simple)\n");
     OSReport("Native shadows: %d (%s)\n",native_effects::shadows,native_effects::shadows>1?"blobs and model shadows":
@@ -2916,7 +2916,6 @@ int runOriginalGame(){
         if(storage&&startDrawQueue(choice.threaded,storage,queueBytes)){
             setDrawQueueBloomRunner(&runBloomJob);
             installNativeDrawQueue();
-            OSReport("Native draw queue: drawn on core 2, %lu KiB of records\n",static_cast<unsigned long>(queueBytes/1024));
         }else{
             if(storage)std::free(storage);
             OSReport("Native draw queue: off%s; every draw on the game thread\n",queueOff?" (SD switch draw-queue-off.txt)":"");

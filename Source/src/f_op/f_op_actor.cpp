@@ -20,6 +20,10 @@
 #include "c/c_dylink.h"
 #include "m_Do/m_Do_printf.h"
 #if defined(DUSK_TARGET_3DS)
+#if defined(DUSK_OLD3DS)
+#include "d/actor/d_a_bd.h"
+#include "d/actor/d_a_ni.h"
+#endif
 #include "d/d_native_lod.h"
 #include "d/d_native_logic.h"
 #include "d/d_tick_profile.h"
@@ -421,6 +425,42 @@ void fopAc_LogicOnlyNotDrawn(int i_mode) {
 // include/d/d_native_logic.h).
 bool daMg_Fish_FarRest(fopAc_ac_c* i_actor);
 bool daE_SG_FarRest(fopAc_ac_c* i_actor);
+#if defined(DUSK_OLD3DS)
+// The same for the village's small animals and its pumpkins (12 % of the game thread's time there on
+// an Old 3DS): out of view, more than 2000 units from the player, no event running. A cucco only
+// while it walks about, a bird only when it is not of Coro's lantern oil stand (it follows him), a
+// pumpkin only once it stands still. They go on from where they were left; not exact, as the fish.
+static bool fopAc_farSmallRests(fopAc_ac_c* actor, s16 name) {
+    switch (name) {
+    case fpcNm_NI_e:
+        if (((ni_class*)actor)->mAction != ACTION_NORMAL_e) {
+            return false;
+        }
+        break;
+    case fpcNm_BD_e:
+        if (((bd_class*)actor)->field_0x5B6 != 0) {
+            return false;
+        }
+        break;
+    case fpcNm_OBJ_PUMPKIN_e:
+        if (actor->old.pos != actor->current.pos) {
+            return false;
+        }
+        break;
+    case fpcNm_FR_e:
+        break;
+    default:
+        return false;
+    }
+    const fopAc_ac_c* player = dComIfGp_getPlayer(0);
+    if (player == NULL || dComIfGp_event_runCheck() || fopAcM_checkCarryNow(actor)) {
+        return false;
+    }
+    const f32 dx = player->current.pos.x - actor->current.pos.x;
+    const f32 dz = player->current.pos.z - actor->current.pos.z;
+    return dx * dx + dz * dz > 2000.0f * 2000.0f;
+}
+#endif
 static bool fopAc_farLogicRests(fopAc_ac_c* actor) {
     const s16 name = fopAcM_GetName(actor);
     if (name == fpcNm_E_SG_e) {
@@ -444,7 +484,12 @@ static bool fopAc_farLogicRests(fopAc_ac_c* actor) {
         rests = daMg_Fish_FarRest(actor);
         break;
     default:
+#if defined(DUSK_OLD3DS)
+        rests = fopAc_farSmallRests(actor, name);
+        break;
+#else
         return false;
+#endif
     }
     dNativeLogic::census.farCandidates++;
     dNativeLogic::census.farRested += rests;

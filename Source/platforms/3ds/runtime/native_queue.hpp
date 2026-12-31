@@ -208,7 +208,12 @@ private:
     std::atomic<std::uint32_t> park_{running};
     std::atomic<bool> stopping_{},workerSleeping_{},gameWaiting_{},pictureWaiting_{};
     std::atomic<bool> overlapping_{},drainNotice_{},drainedBusy_{};
+#if defined(DUSK_OLD3DS)
+    // The thread's rounds are taken from the share of core 1 that it draws with.
+    static constexpr unsigned spinRounds=100,parkSpinRounds=500;
+#else
     static constexpr unsigned spinRounds=4000,parkSpinRounds=2000;
+#endif
     static constexpr std::uint64_t stuckMicroseconds=20'000'000;
     Counters counters_{};
 };

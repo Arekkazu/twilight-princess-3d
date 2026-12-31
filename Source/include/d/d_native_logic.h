@@ -462,7 +462,11 @@ struct Config {
     // Off until the console's same-run A/B (ab=logic:nodrawtick).
     unsigned char noDrawTick = Off;
     // Off until a verify tour (culljoints=2) shows 0 mismatches.
+#if defined(DUSK_OLD3DS)
+    unsigned char cullJoints = On;
+#else
     unsigned char cullJoints = Off;
+#endif
     unsigned char rodGround = Off;
     // Not exact (see farrest above): off; 2 counts only.
     unsigned char farRest = Off;

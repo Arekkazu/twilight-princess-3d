@@ -9,8 +9,17 @@
 namespace dusk::native::prefs {
 // Game-thread state. Audio reads a single published word per subframe.
 // Separate from the region-specific, interchangeable GameCube save.
+#if defined(DUSK_OLD3DS)
+// In Ordon a picture took 57 ms with the New 3DS's defaults and 34 with these
+// (emulator slowed down to the console's times, 2026-12-31).
+inline constexpr unsigned defaultUnlocked = 0, defaultShadows = 1;
+#define DUSK_OPTIONS_FILE "sdmc:/3ds/zeldatp/options-old3ds" // Not the options of before these defaults.
+#else
+inline constexpr unsigned defaultUnlocked = 1, defaultShadows = 2;
+#define DUSK_OPTIONS_FILE "sdmc:/3ds/zeldatp/options"
+#endif
 struct Settings {
-    unsigned classic = 0, unlocked = 1, shadows = 2, counter = 1;
+    unsigned classic = 0, unlocked = defaultUnlocked, shadows = defaultShadows, counter = 1;
     unsigned volume = 100, mono = 0, gyro = 100, stick = 100, invert = 0, aim = 1, lockGyro = 0;
     bool operator==(const Settings&) const = default;
     bool valid() const {
@@ -32,9 +41,9 @@ inline Settings current, saved;
 inline unsigned shadowLimit = 2;
 inline std::atomic<unsigned> mix{100};
 inline void publishAudio() { mix.store(current.volume | (current.mono << 8),std::memory_order_relaxed); }
-inline constexpr char path[] = "sdmc:/3ds/zeldatp/options.cfg";
-inline constexpr char temp[] = "sdmc:/3ds/zeldatp/options.tmp";
-inline constexpr char backup[] = "sdmc:/3ds/zeldatp/options.bak";
+inline constexpr char path[] = DUSK_OPTIONS_FILE ".cfg";
+inline constexpr char temp[] = DUSK_OPTIONS_FILE ".tmp";
+inline constexpr char backup[] = DUSK_OPTIONS_FILE ".bak";
 enum class Result { missing, unusable, ioError, ready };
 inline Result inspect(const char* name, Settings& out) {
     FILE* f = std::fopen(name,"rb");
@@ -106,7 +115,7 @@ inline unsigned preferredShadows = 2;
 // newer or partial files (and any good backup) exactly as found.
 inline bool load(unsigned shadows, bool gyroAllowed, bool guard) {
     current = {};
-    current.shadows = std::min(shadows,2u);
+    current.shadows = std::min(shadows,defaultShadows);
     current.aim = gyroAllowed;
     bool created = false;
     const Result main = inspect(path,current);

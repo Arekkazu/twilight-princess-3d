@@ -142,12 +142,22 @@ inline bool reportDue(unsigned& pictures) { return reportPeriod != 0 && ++pictur
 // saved 2 draws of 275 and no time (94.1 against 93.5 ms), so the picture
 // stays as it was; lod.txt still selects them.
 struct Config {
+#if defined(DUSK_OLD3DS)
+    // An Old 3DS (docs/old3ds/README.md, the measurements): lod.txt gives back the others.
+    float drawFar = 3000.0f;
+    float bgPixels = 12.0f;
+    float actorPixels = 12.0f;
+    float partPixels = 1.5f;
+    float shadowDepth = 600.0f;
+    float grass[3] = {300.0f, 700.0f, 1400.0f};
+#else
     float drawFar = 6000.0f;
     float bgPixels = 6.0f;
     float actorPixels = 8.0f;
     float partPixels = 0.0f;
     float shadowDepth = 1400.0f;
     float grass[3] = {600.0f, 1400.0f, 2800.0f};
+#endif
     bool skin = true;
 #if defined(DUSK_GAME_DIAGNOSTICS)
     bool census = true;
@@ -162,7 +172,11 @@ struct Config {
     // every other picture (v6): no gain (cases 112/115/125: -0.95/+0.60/-0.55
     // FPS), so 0.75 stays.
     float shadowLevelPixels = 0.75f;
+#if defined(DUSK_OLD3DS)
+    float shadowPixels = 32.0f;
+#else
     float shadowPixels = 16.0f;
+#endif
     // Behind the switch `fade`: the part of the limit distance an actor
     // fades over, and the hard distance of ordinary actors up to
     // actorFarRadius. Alpha 24, chosen with pictures and counts in F_SP103
@@ -171,7 +185,11 @@ struct Config {
     // about 7; the clipper's far plane (6000) no longer cuts one that is
     // still drawn.
     float actorFade = 0.3f;
+#if defined(DUSK_OLD3DS)
+    float actorFar = 1800.0f;
+#else
     float actorFar = 3500.0f;
+#endif
     // Also behind `fade`: where an actor's size limit ends, as a part of the
     // distance where Alpha 23 hid it in one picture. 1.15 with a band of 0.3
     // puts the fade around that point (whole to 0.8 of it, gone at 1.15), so

@@ -4318,7 +4318,12 @@ bool daMg_Fish_FarRest(fopAc_ac_c* i_actor) {
     }
     const f32 dx = player->current.pos.x - i_actor->current.pos.x;
     const f32 dz = player->current.pos.z - i_actor->current.pos.z;
-    if (dx * dx + dz * dz <= 3000.0f * 3000.0f) {
+#if defined(DUSK_OLD3DS)
+    constexpr f32 near = 2000.0f;
+#else
+    constexpr f32 near = 3000.0f;
+#endif
+    if (dx * dx + dz * dz <= near * near) {
         return false;
     }
     // The tick's kept rods and frogs (built here when no fish ran yet).

@@ -78,8 +78,8 @@ inline constexpr std::uint32_t aramBytes = 16 * MiB - originalAudioAramBytes + a
 // counting run leave free (never claimed 4.5 MB, linear free 14 MB there).
 // DUSK_PGO=use: the profile-guided image is about 1.3 MB longer (hot loops
 // unrolled and peeled, hot calls inlined); 1 MiB of it comes from here.
-#if defined(DUSK_OLD3DS)
-inline constexpr std::uint32_t libcHeapBytes = 42 * MiB;
+#if defined(DUSK_OLD3DS) // 0.4 MB of it pay the profile-guided image.
+inline constexpr std::uint32_t libcHeapBytes = 42 * MiB - 512 * 1024;
 #elif defined(DUSK_PGO_GENERATE)
 inline constexpr std::uint32_t libcHeapBytes = 73 * MiB;
 #elif defined(DUSK_PGO_USE)
@@ -123,6 +123,14 @@ inline constexpr std::uint32_t linearHeapBytes = 24 * MiB + readAheadBytes;
 inline constexpr std::uint32_t staticGeometryBytes = 3 * MiB;
 
 inline constexpr std::uint32_t mainStackBytes = 256 * 1024;
+
+#if defined(DUSK_OLD3DS)
+// Not memory: the share of core 1, in percent, that the mixer (and the draw
+// queue's thread, if draw-queue.txt asks for it) gets. The system's SD service
+// and the HOME Menu live there: at 80 a small SD read took 150 ms instead of 5
+// and HOME froze the console. audio-core.txt "1 N" asks for another one.
+inline constexpr unsigned systemCoreShare = 30;
+#endif
 
 static_assert(gameArenaBytes + aramBytes + mainStackBytes < libcHeapBytes);
 }

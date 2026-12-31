@@ -1,4 +1,5 @@
 #include "player_options.hpp"
+#include "memory_budget.hpp"
 #include <cstdio>
 #include "dusk/audio/DuskAudioSystem.h"
 #include "dusk/audio/DuskDsp.hpp"
@@ -136,9 +137,9 @@ Placement choosePlacement(){
     while(*at==' '||*at=='\t'||*at=='\r'||*at=='\n')++at;
     // Anything but 1, 2 or 3 (no file, "auto", an unknown word) is auto.
 #if defined(DUSK_OLD3DS)
-    // Core 1 at the 30 % the RSF allows, so that the mixer, above the game on
-    // the only other core, does not stop it. audio-core.txt 2: the game's core.
-    constexpr int automatic=1;constexpr unsigned share=30;
+    // Core 1, so that the mixer, above the game on the only other core, does not
+    // stop it. The share, and why not more of it: memory_budget.hpp.
+    constexpr int automatic=1;constexpr unsigned share=dusk::native::budget::systemCoreShare;
 #else
     constexpr int automatic=0;constexpr unsigned share=40;
 #endif

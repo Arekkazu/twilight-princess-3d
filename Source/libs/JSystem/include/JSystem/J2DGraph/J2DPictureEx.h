@@ -133,7 +133,7 @@ private:
     /* 0x198 */ J2DAnmVtxColor* field_0x198;
     /* 0x19C */ u8 field_0x19c;
 #if defined(DUSK_PICA_GAME_DRAW)
-    /* 0x19D */ u8 mKeptPlace = 0xff;  // j2dnative::repeatPicture; none yet
+    /* 0x19E */ u16 mKeptPlace = 0xffff;  // j2dnative::repeatPicture; none yet
 #endif
 };
 

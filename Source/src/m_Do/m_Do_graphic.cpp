@@ -45,6 +45,7 @@
 #include "../../platforms/3ds/native/game_draw_api.hpp"
 #include "../../platforms/3ds/runtime/title_screen.hpp"
 #include "../../platforms/3ds/runtime/presentation.hpp"
+#include "../../platforms/3ds/runtime/native_queue.hpp"
 #include "JSystem/J2DGraph/J2DNative.h"
 #include "JSystem/J3DGraphBase/J3DDrawBuffer.h"
 #include "d/d_native_fx.h"
@@ -2502,6 +2503,26 @@ static void captureScreenPerspDrawInfo(JPADrawInfo& info) {
 }
 #endif
 
+#if defined(DUSK_PICA_GAME_DRAW) && defined(__3DS__)
+static void titleLogoPass(bool on) {
+#if defined(DUSK_OLD3DS)
+    // Only the drawing side needs it here (no stereo, which reads it on this
+    // side too), so it goes there between the records. The sync had this
+    // thread draw what the slower thread of core 1 had left of the 2D: 16 ms
+    // of every picture of the title and the file menu.
+    const std::uint32_t word = on;
+    auto& queue = dusk::native::drawqueue::queue();
+    if (queue.accepting() && queue.call([](const void* value, std::size_t) {
+            dusk::native::presentation::logo = *static_cast<const std::uint32_t*>(value) != 0;
+        }, &word, sizeof(word))) {
+        return;
+    }
+#endif
+    dusk::pica::game::syncQueued();
+    dusk::native::presentation::logo = on;
+}
+#endif
+
 static void drawItem3D() {
     DUSK_DESKTOP_ONLY(ZoneScoped;)
     Mtx item_mtx;
@@ -2518,17 +2539,11 @@ static void drawItem3D() {
     // Logo and subtitle share their own camera. Keep the depth
     // decision alive through all queued draws, including LogoWords.
     const bool titleLogo=dusk::native::titleScreenActive();
-    if (titleLogo) {
-        dusk::pica::game::syncQueued();
-        dusk::native::presentation::logo=true;
-    }
+    if (titleLogo) titleLogoPass(true);
 #endif
     dComIfGd_drawListItem3d();
 #if defined(DUSK_PICA_GAME_DRAW) && defined(__3DS__)
-    if (titleLogo) {
-        dusk::pica::game::syncQueued();
-        dusk::native::presentation::logo=false;
-    }
+    if (titleLogo) titleLogoPass(false);
 #endif
     DUSK_GX_ONLY(GXSetClipMode(GX_CLIP_ENABLE));
     j3dSys.reinitGX();

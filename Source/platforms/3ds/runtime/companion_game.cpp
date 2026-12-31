@@ -1136,7 +1136,13 @@ void startCompanion() {
     // holds only audio and the freeze guard (both above it); core 2 the GX worker.
     const s32 painterPriority = 0x3F;
     int core = -2;
+#if defined(DUSK_OLD3DS)
+    // Core 1, below the mixer and the draw thread: beside the game at 30 FPS
+    // the map took more than a minute to appear.
+    for (const int c : {1}) {
+#else
     for (const int c : {3, 2}) {
+#endif
         if ((gThread = threadCreate(painterMain, nullptr, 32 * 1024, painterPriority, c, true)) != nullptr) {
             core = c;
             break;

@@ -365,7 +365,7 @@ def thr4_native_queue(read_rel, check):
 
     # The picture: an overlap from the painter's end to the close, both without a condition.
     check(re.fullmatch(r'\{\s*auto& q=queue\(\);\s*if\(q\.mode\(\)==drawqueue::Mode::off\)\{syncDrawQueue\(\);return;\}\s*'
-                       r'q\.sync\(drawqueue::SyncCause::frameEnd,threadRunning\?24000:0\);\s*\}',
+                       r'q\.sync\(drawqueue::SyncCause::frameEnd,threadRunning\?finishBudget:0\);\s*\}',
                        body(queue, r'void finishDrawQueuePicture\(\)\{') or '') is not None
           and re.search(r';\s*finishDrawQueuePicture\(\);', startup) is not None
           and ordered(startup, ['for(unsigned tick=0;tick<ticks;++tick){', 'fapGm_Execute();', 'previousTicks=ticks;', 'finishDrawQueuePicture();']),
@@ -545,8 +545,8 @@ THR4_MUTANTS = (
     ('platforms/3ds/native/game_assets.cpp', '    if(beforeUnload)beforeUnload();\n    if(!asset->model.unload())return false;\n', '    if(!asset->model.unload())return false;\n    if(beforeUnload)beforeUnload();\n'),
     ('platforms/3ds/runtime/native_queue_ctru.cpp', '    drawQueueOverlapHook=overlapSync;\n', ''),
     ('platforms/3ds/runtime/native_queue_ctru.cpp', '    q.sync();\n    drawQueueOverlapHook=nullptr;\n', '    drawQueueOverlapHook=nullptr;\n'),
-    ('platforms/3ds/runtime/native_queue_ctru.cpp', '    q.sync(drawqueue::SyncCause::frameEnd,threadRunning?24000:0);\n',
-     '    if(threadRunning)q.sync(drawqueue::SyncCause::frameEnd,24000);\n'),
+    ('platforms/3ds/runtime/native_queue_ctru.cpp', '    q.sync(drawqueue::SyncCause::frameEnd,threadRunning?finishBudget:0);\n',
+     '    if(threadRunning)q.sync(drawqueue::SyncCause::frameEnd,finishBudget);\n'),
     ('platforms/3ds/runtime/native_queue_ctru.cpp', '    if(threadRunning&&q.beginOverlap())return;\n    q.sync(drawqueue::SyncCause::frameEnd);\n',
      '    if(threadRunning&&q.beginOverlap())return;\n'),
     ('platforms/3ds/runtime/native_queue.hpp', 'waitForPictureWorker(finishBudgetMicroseconds);\n            drain(cause);',

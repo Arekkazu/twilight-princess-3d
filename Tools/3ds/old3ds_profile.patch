@@ -1,0 +1,110 @@
+diff --git a/Source/platforms/3ds/CMakeLists.txt b/Source/platforms/3ds/CMakeLists.txt
+index 6df58a1..b20cb51 100644
+--- a/Source/platforms/3ds/CMakeLists.txt
++++ b/Source/platforms/3ds/CMakeLists.txt
+@@ -853,7 +853,7 @@ if(DUSK_GAME_STARTUP)
+     get_filename_component(DUSK_TOOLCHAIN_BIN "${CMAKE_NM}" DIRECTORY)
+     # Not in a profile-guided build: it inlines functions the audit finds by
+     # name (its roots), and it compiles the sources the normal build audits.
+-    if(NOT DUSK_PGO STREQUAL "use" AND DUSK_NATIVE_ONLY)
++    if(NOT DUSK_PGO AND DUSK_NATIVE_ONLY)
+     # The native draw queue (runtime/native_queue.hpp) against the game
+     # thread; no GX entry point is wrapped any more.
+     add_custom_command(TARGET dusklight-native POST_BUILD
+@@ -868,7 +868,7 @@ if(DUSK_GAME_STARTUP)
+             --roots "${DUSK_SHARED_STATE_TOOLS}/shared_state_lower_roots.tsv" --judged "${DUSK_SHARED_STATE_TOOLS}/shared_state_lower_judged.tsv"
+             --cxxfilt "${DUSK_TOOLCHAIN_BIN}/arm-none-eabi-c++filt" --quiet
+         COMMENT "Checking the state shared with the lower screen's painter" VERBATIM)
+-    elseif(NOT DUSK_PGO STREQUAL "use")
++    elseif(NOT DUSK_PGO)
+     add_custom_command(TARGET dusklight-native POST_BUILD
+         COMMAND "${DUSK_SHADER_PYTHON}" -I "${DUSK_SHARED_STATE_TOOLS}/audit_shared_state.py" "${CMAKE_CURRENT_BINARY_DIR}"
+             --roots "${DUSK_SHARED_STATE_TOOLS}/shared_state_roots.tsv" --judged "${DUSK_SHARED_STATE_TOOLS}/shared_state_judged.tsv"
+@@ -1043,7 +1043,8 @@ if(DUSK_PGO)
+                 endif()
+             endforeach()
+         endif()
+-        target_sources(dusk_native_kernel PRIVATE runtime/pgo_dump.cpp)
++        target_sources(dusk_native_kernel PRIVATE runtime/pgo_dump.cpp runtime/pgo_train.cpp)
++        set_source_files_properties(runtime/pgo_train.cpp PROPERTIES COMPILE_OPTIONS "-fno-profile-arcs")
+         set_source_files_properties(runtime/pgo_dump.cpp PROPERTIES COMPILE_OPTIONS "-fno-profile-arcs")
+         target_link_libraries(dusklight-native PRIVATE gcov)
+     endif()
+diff --git a/Source/platforms/3ds/runtime/memory_budget.hpp b/Source/platforms/3ds/runtime/memory_budget.hpp
+index a4f127d..88144e7 100644
+--- a/Source/platforms/3ds/runtime/memory_budget.hpp
++++ b/Source/platforms/3ds/runtime/memory_budget.hpp
+@@ -79,7 +79,7 @@ inline constexpr std::uint32_t aramBytes = 16 * MiB - originalAudioAramBytes + a
+ // DUSK_PGO=use: the profile-guided image is about 1.3 MB longer (hot loops
+ // unrolled and peeled, hot calls inlined); 1 MiB of it comes from here.
+ #if defined(DUSK_OLD3DS) // 0.4 MB of it pay the profile-guided image.
+-inline constexpr std::uint32_t libcHeapBytes = 42 * MiB - 512 * 1024;
++inline constexpr std::uint32_t libcHeapBytes = 44 * MiB;
+ #elif defined(DUSK_PGO_GENERATE)
+ inline constexpr std::uint32_t libcHeapBytes = 73 * MiB;
+ #elif defined(DUSK_PGO_USE)
+diff --git b/Source/platforms/3ds/runtime/pgo_train.cpp b/Source/platforms/3ds/runtime/pgo_train.cpp
+new file mode 100644
+index 0000000..f82fa22
+--- /dev/null
++++ b/Source/platforms/3ds/runtime/pgo_train.cpp
+@@ -0,0 +1,18 @@
++#include "d/dolzel.h"
++#include "d/d_com_inf_game.h"
++#include "d/actor/d_a_player.h"
++#include "pgo.hpp"
++extern "C" void duskTrainStep(){
++    static const struct{const char* stage;s8 room;s16 point;} route[]={
++        {"F_SP103",0,22},{"F_SP104",1,2},{"F_SP108",0,3},{"F_SP108",1,0},{"D_MN05",0,0},{"D_MN05",1,0},{"F_SP121",0,4},{"F_SP121",3,2},
++        {"F_SP109",0,0},{"F_SP116",0,0},{"R_SP116",5,3},{"F_SP115",0,0},{"F_SP113",1,1},{"D_MN04",1,0},{"D_MN04",3,0},{"F_SP103",1,4}};
++    static unsigned ticks,stop;static bool wrote;
++    if(!daPy_getPlayerActorClass()||dComIfGp_getStartStageLayer()==10)return;
++    if(++ticks%750)return;
++    if(stop<sizeof(route)/sizeof(route[0])){
++        const auto& r=route[stop++];
++        OSReport("Train %u: %s r%d\n",stop,r.stage,r.room);
++        dComIfGp_setNextStage(r.stage,r.point,r.room,-1);
++        if(stop%5==0)dusk::native::pgo::dump("sdmc:/3ds/zeldatp");
++    }else if(!wrote){wrote=true;dusk::native::pgo::dump("sdmc:/3ds/zeldatp");OSReport("Train end\n");}
++}
+diff --git a/Source/src/f_ap/f_ap_game.cpp b/Source/src/f_ap/f_ap_game.cpp
+index b3b2751..60eec61 100644
+--- a/Source/src/f_ap/f_ap_game.cpp
++++ b/Source/src/f_ap/f_ap_game.cpp
+@@ -814,7 +814,9 @@ static void duskExecute() {
+ }
+ #endif
+ 
++extern "C" void duskTrainStep();
+ void fapGm_Execute() {
++    duskTrainStep();
+ #if TARGET_PC && !defined(DUSK_TARGET_3DS)
+     ZoneScoped;
+     static u32 sExecCount = 0;
+diff --git a/Tools/3ds/build_old3ds_cia.sh b/Tools/3ds/build_old3ds_cia.sh
+index fb6c96b..2585ffd 100755
+--- a/Tools/3ds/build_old3ds_cia.sh
++++ b/Tools/3ds/build_old3ds_cia.sh
+@@ -7,18 +7,18 @@ cd "$(dirname "$0")/../.."
+ build=Build/old3ds
+ # The counts of a run through 16 places (docs/old3ds/README.md): the compiler puts the code
+ # that runs most first. PGO= (empty) builds without them and runs the shared-state audits.
+-pgo=${PGO-use}
++pgo=generate
+ mkdir -p "$build"
+-[ -z "$pgo" ] || tar -xzf Tools/3ds/old3ds_profile.tar.gz -C "$build" --transform "s|@ROOT@|${PWD#/}|"
++[ "$pgo" != use ] || tar -xzf Tools/3ds/old3ds_profile.tar.gz -C "$build" --transform "s|@ROOT@|${PWD#/}|"
+ python3 Tools/3ds/build_public.py --profile game --build-dir "$build" --jobs "${JOBS:-$(nproc)}" \
+     --cmake-option=-DDUSK_PICA_GAME_DRAW=ON --cmake-option=-DDUSK_OLD3DS=ON \
+     --cmake-option=-DDUSK_ACTORS_FOR_SIZE=ON --cmake-option=-DDUSK_NATIVE_O2=ON \
+     --cmake-option=-DDUSK_PGO="$pgo"
+ # MaxCpu 0xD0: several threads on core 1 (bit 7) with up to 80 % of it (0x50).
+ # 80 MB: in the 96 MB mode the HOME Menu itself runs out of memory and crashes.
+-python3 -I Tools/3ds/memory_budget.py "$build/dusklight-native.elf" --region 83886080 \
++python3 -I Tools/3ds/memory_budget.py "$build/dusklight-native.elf" --region 100663296 \
+     --rsf Source/platforms/3ds/dusklight-startup.rsf
+-sed -e 's/SystemMode: 64MB/SystemMode: 80MB/' -e 's/UniqueId: 0xD0510/UniqueId: 0xD5E31/' \
++sed -e 's/SystemMode: 64MB/SystemMode: 96MB/' -e 's/UniqueId: 0xD0510/UniqueId: 0xD5E31/' \
+     -e 's/CTR-P-DKDG/CTR-P-DKDO/' -e 's/MaxCpu: 0xFF/MaxCpu: 0xD0/' -e 's/EnableCompress: true/EnableCompress: false/' \
+     Source/platforms/3ds/dusklight-startup.rsf > "$build/old3ds.rsf"
+ makerom -f cia -target t -o "$build/twilight-old3ds-test.cia" -elf "$build/dusklight-native.elf" \

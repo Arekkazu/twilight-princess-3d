@@ -357,6 +357,13 @@ void wrong(unsigned long long& count, const char* what, const std::string& where
     ++count;
 }
 
+// J2DNative.cpp: 64 places for blocks of up to four stages; on an Old 3DS 320 for all of them.
+#if defined(DUSK_OLD3DS)
+constexpr unsigned keptStages = 16;
+#else
+constexpr unsigned keptStages = 4;
+#endif
+
 // ---- 1. one change at a time --------------------------------------------------------------------------------------
 struct Bench {
     Archive archive;
@@ -652,7 +659,7 @@ void still(bool places) {
     for (unsigned n = 0; n < 3; ++n) picture(0, 0);  // the places of the panes before
     picture(0, 64);
     for (unsigned n = 0; n < 5; ++n) expect("64 panes", picture(0, 64), 64);
-    for (unsigned n = 0; n < 5; ++n) expect("20 more, drawn before them", picture(80, 84), 64);
+    for (unsigned n = 0; n < 5; ++n) expect("20 more, drawn before them", picture(80, 84), keptStages == 4 || n == 0 ? 64 : 84);
     picture(80, 20), picture(80, 20);
     expect("those 20 alone", picture(80, 20), 20);
 }
@@ -826,7 +833,7 @@ int main(int argc, char** argv) {
         Random r{stages * 1000003ull + plain};
         const auto bench = std::make_unique<Bench>(r, stages, plain);
         bench->run();
-        if (plain && bench->kept != (places && stages <= 4)) wrong(wrongDraws, bench->kept ? "kept" : "not kept", std::to_string(stages) + " stages");
+        if (plain && bench->kept != (places && stages <= keptStages)) wrong(wrongDraws, bench->kept ? "kept" : "not kept", std::to_string(stages) + " stages");
         tried += bench->tried;
         for (const auto& region : bench->regions) {
             const auto known = std::find_if(regions.begin(), regions.end(), [&](const auto& k) { return k.name == region.name; });

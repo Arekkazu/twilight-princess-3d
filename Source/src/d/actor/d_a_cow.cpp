@@ -473,7 +473,13 @@ static s16 m_angry_cow;
 
 static void* s_angry_cow(void* candidate, void* data) {
     if (IS_VALID_COW_INTERACTION(candidate, (fopAc_ac_c*)data)) {
+#if defined(DUSK_TARGET_3DS)
+        // isGuardFad for a cow that is not angry, without asking the player: 20 cows ask 20 each tick.
+        if (((daCow_c*)candidate)->isAngry() ||
+            ((daCow_c*)candidate)->checkProcess(&daCow_c::action_wolf)) {
+#else
         if (((daCow_c*)candidate)->isAngry() || ((daCow_c*)candidate)->isGuardFad()) {
+#endif
             f32 f = fopAcM_searchActorDistance((daCow_c*)candidate, (fopAc_ac_c*)data);
             if (f < 500.0f) {
                 m_angry_cow = true;
@@ -2858,12 +2864,30 @@ void daCow_c::action() {
     dComIfGp_att_LookRequest(this, 1500.0f, 300.0f, -300.0f, 0x6000, 1);
 }
 
+#if defined(DUSK_TARGET_3DS)
+// logic.txt culljoints (mDoExt_McaMorfSO::nativeModelCalc): what ctrlJoint reads of the cow to
+// turn a joint. mJointIndex is 0 in every calc made in part (setMtx), and so in the whole calc
+// owed for it: ctrlJoint then moves nothing but its own joint.
+static int nativeJointFields(void* i_actor, NativeJointSpan* o_spans) {
+    daCow_c* cow = (daCow_c*)i_actor;
+    o_spans[0] = nativeJointSpan(cow->mJoint1Offset, cow->mJoint8Offset);
+    o_spans[1] = nativeJointSpan(cow->mJointIndex, cow->mJointIndex);
+    return 2;
+}
+#endif
+
 void daCow_c::setMtx() {
     if (mpMorf) {
         mDoMtx_stack_c::transS(current.pos);
         mDoMtx_stack_c::ZXYrotM(mGroundTransform);
         mDoMtx_stack_c::ZXYrotM(mSavedAngle);
         mpMorf->getModel()->setBaseTRMtx(mDoMtx_stack_c::get());
+#if defined(DUSK_TARGET_3DS)
+        if (mJointIndex == 0) {
+            mpMorf->nativeModelCalc(nativeJointFields);
+            return;
+        }
+#endif
         mpMorf->modelCalc();
     }
 }

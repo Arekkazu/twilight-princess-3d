@@ -11,6 +11,7 @@
 #include "gpu_canary.hpp"
 #include "bootstrap.hpp"
 #include "build_identity.hpp"
+#include "memory_budget.hpp"
 #include "os_thread.hpp"
 #include "profile.hpp"
 #include <3ds.h>
@@ -31,6 +32,17 @@ using drawqueue::queue;
 // Between syncs below the audio mixer (priority 6, 0x20), raised to 5 only
 // while the game thread waits for it to park (as the old shape worker).
 constexpr int workerPriority=12;
+#if defined(DUSK_OLD3DS)
+// An Old 3DS has no core 2, and drawn by the game thread the records took 30 to
+// 35 ms of a picture of 65 to 120 (console, 2026-12-31). Core 1 is the system's:
+// the title gets a share of it, and the mixer comes first there. So the thread is
+// slower than the game's, which draws what is left at the picture's close.
+constexpr int workerCore=1;
+constexpr unsigned finishBudget=0;
+#else
+constexpr int workerCore=2;
+constexpr unsigned finishBudget=24000;
+#endif
 OSThread workerRecord;
 OSThread* gameRecord{};
 bool threadRunning{};
@@ -240,7 +252,13 @@ DrawQueueChoice chooseDrawQueue(bool forgeRun){
         devConsoleSecondCoreState(false,"2 failed starts");
     }else{
         if(strikes)OSReport("Native draw queue: on; %u start of this build ended on a failure with it drawing (%u turn it off)\n",strikes,strikesOff);
-        choice.threaded=text[0]!='d';choice.on=true;
+#if defined(DUSK_OLD3DS)
+        // Its thread would share core 1 with the mixer and the system: no faster on the console.
+        choice.threaded=text[0]=='w';
+#else
+        choice.threaded=text[0]!='d';
+#endif
+        choice.on=true;
         devConsoleSecondCoreState(choice.threaded,"same thread (d)");
     }
     return choice;
@@ -275,9 +293,13 @@ bool startDrawQueue(bool threaded,void* storage,std::size_t bytes){
         return false;
     }
     if(threaded){
-        if(!createThreadOnCore(&workerRecord,run,nullptr,nullptr,128*1024,workerPriority,0,2)){
+#if defined(DUSK_OLD3DS)
+        const Result share=APT_SetAppCpuTimeLimit(budget::systemCoreShare);
+        OSReport("Native draw queue: %u %% of core 1 asked for (result %08lx)\n",budget::systemCoreShare,static_cast<unsigned long>(share));
+#endif
+        if(!createThreadOnCore(&workerRecord,run,nullptr,nullptr,128*1024,workerPriority,0,workerCore)){
             // No thread: the game thread consumes the records at its syncs.
-            OSReport("Native draw queue: no thread on core 2; the game thread draws the records\n");
+            OSReport("Native draw queue: no thread on core %d; the game thread draws the records\n",workerCore);
             (void)q.deferInstead();
         }else{
             threadRunning=true;OSResumeThread(&workerRecord);
@@ -290,8 +312,8 @@ bool startDrawQueue(bool threaded,void* storage,std::size_t bytes){
     drawQueueConsumingHook=+[]{return drawqueue::Queue::consuming();};
     drawQueueOverlapHook=overlapSync;
     fatalRelayHook=relayWorkerFatal;gpuHangRelayHook=relayWorkerGpuHang;
-    OSReport("Native draw queue: %s, %lu KiB of records\n",threadRunning?"worker on core 2":"deferred on the game thread",
-        static_cast<unsigned long>(bytes/1024));
+    OSReport("Native draw queue: records of %lu KiB drawn on core %d\n",static_cast<unsigned long>(bytes/1024),
+        threadRunning?workerCore:int(gameCore));
     return true;
 }
 void stopDrawQueue(){
@@ -324,7 +346,7 @@ bool drawQueueDrawing(){return threadRunning;}
 [[gnu::noinline]] void finishDrawQueuePicture(){
     auto& q=queue();
     if(q.mode()==drawqueue::Mode::off){syncDrawQueue();return;}
-    q.sync(drawqueue::SyncCause::frameEnd,threadRunning?24000:0);
+    q.sync(drawqueue::SyncCause::frameEnd,threadRunning?finishBudget:0);
 }
 void drawQueuePainterEnd(){
     // Records left: the worker keeps drawing them during the next logic tick
@@ -352,7 +374,7 @@ void reportDrawQueue(bool always){
     OSReport("Native draw queue: %s queued %llu, by worker %llu, by game %llu; syncs %llu (draw %llu gpu %llu ring %llu frame %llu heap %llu other %llu), "
         "takeovers %llu, park waits %llu, ring full %llu, wraps %llu, peak %llu of %lu words, overlaps %llu (%llu finished), "
         "passes %llu, blooms %llu (%llu failed), calls %llu, damaged %llu; game waited %.1f ms, worker idle %.1f ms\n",
-        threadRunning?"core 2":"deferred",
+        threadRunning?"threaded":"deferred",
         static_cast<unsigned long long>(c.queued),static_cast<unsigned long long>(c.drawnByWorker),static_cast<unsigned long long>(c.drawnByGame),
         static_cast<unsigned long long>(c.syncs),
         static_cast<unsigned long long>(c.syncsBy[0]),static_cast<unsigned long long>(c.syncsBy[1]),static_cast<unsigned long long>(c.syncsBy[2]),

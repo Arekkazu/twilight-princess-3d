@@ -657,10 +657,18 @@ void runQuad(const f32 (*position)[4], const u32 (&color)[4], u32 materialColor)
 }
 
 // The kept draws of picture panes (repeatPicture), one place a pane.
+#if defined(DUSK_OLD3DS)
+// The file menu draws 300 panes a picture, every one with a block of sixteen
+// stages: none was kept, and they took half of its 44 ms on this console.
+constexpr u32 keptPlaces = 320;
+using KeptTevBlock = J2DTevBlock16;
+#else
 constexpr u32 keptPlaces = 64;
+using KeptTevBlock = J2DTevBlock4;
+#endif
 // Words a draw may read to be kept: the pane's (J2DPictureEx::drawnFrom), and
-// a material of up to four stages and three texture matrices.
-constexpr u32 keptWords = 37 + materialWords + sizeof(J2DTevBlock4) / 4 + 3 * 12;
+// a material of up to so many stages and three texture matrices.
+constexpr u32 keptWords = 37 + materialWords + sizeof(KeptTevBlock) / 4 + 3 * 12;
 constexpr u8 notKept = 0xff;
 struct alignas(32) KeptPicture {
     // In the order they are compared, then what is sent.
@@ -672,7 +680,7 @@ struct alignas(32) KeptPicture {
     std::array<pica::Vertex, 4> corners;
 };
 #if defined(__3DS__)
-static_assert(sizeof(KeptPicture) == 35 * 32);  // 70 KB of them
+static_assert(sizeof(KeptPicture) == (keptPlaces == 64 ? 35 : 43) * 32);  // 70 KB of them; Old 3DS 430
 #endif
 static KeptPicture* keptPictures_ = NULL;
 // Whose each place is, and the picture it was last drawn in.
@@ -703,7 +711,7 @@ static bool sendKept(const KeptPicture& kept) {
 // A place for a pane that has none: the one unused for the longest. While all
 // were drawn in this picture or the last one, a pane more is drawn without
 // one, and the places are not searched again in this picture.
-static KeptPicture* takePlace(const void* pane, u32 picture, u8& place) {
+static KeptPicture* takePlace(const void* pane, u32 picture, u16& place) {
     static u32 allInUse = ~0u;
     if (allInUse == picture) {
         return NULL;
@@ -721,7 +729,7 @@ static KeptPicture* takePlace(const void* pane, u32 picture, u8& place) {
         return NULL;
     }
     keptUse[found] = {pane, picture};
-    place = u8(found);
+    place = u16(found);
     return &keptPictures_[found];
 }
 
@@ -746,7 +754,7 @@ static bool sameAnswers(const KeptPicture& kept, J2DTevBlock& tev) {
     return true;
 }
 
-bool repeatPicture(J2DPictureEx& pane, J2DMaterial& material, u8& place, const f32 (*context)[4]) {
+bool repeatPicture(J2DPictureEx& pane, J2DMaterial& material, u16& place, const f32 (*context)[4]) {
     making = NULL;
 #if !defined(__3DS__) || defined(DUSK_GAME_DIAGNOSTICS)
     keptTrial.checking = NULL;

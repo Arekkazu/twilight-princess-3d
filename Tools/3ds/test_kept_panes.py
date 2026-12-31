@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +30,7 @@ UNITS = [JSYSTEM / f'src/{unit}.cpp' for unit in (
 DRAWS = 'src/J2DGraph/J2DNative.cpp'
 PANE = 'src/J2DGraph/J2DPictureEx.cpp'
 HEADER = 'include/JSystem/J2DGraph/J2DNative.h'
+UNUSED = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--unresolved-symbols=ignore-all'  # of units the test does not run
 READERS = ['J2DNative', 'J2DPictureEx', 'kept_panes_test']  # units that compare: KeptReads is in the header
 MEMORY = 'static_cast<KeptPicture*>(std::aligned_alloc(alignof(KeptPicture), keptPlaces * sizeof(KeptPicture)))'
 LEFT_OUT = {
@@ -78,13 +80,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix='dusk-kept-') as name:
         folder = Path(name)
 
-        def compile_unit(source, target, overlay=None):
+        def compile_unit(source, target, overlay=None, *defines):
             compiler, extra = ('clang', C) if source.suffix == '.c' else ('clang++', GAME)
-            subprocess.run([compiler, *BASE, *([f'-I{overlay}'] if overlay else []), *extra, '-c', str(source), '-o', str(target)], check=True, timeout=300)
+            subprocess.run([compiler, *BASE, *defines, *([f'-I{overlay}'] if overlay else []), *extra, '-c', str(source), '-o', str(target)], check=True, timeout=300)
             return target
 
         def run(program, objects, *arguments):
-            subprocess.run(['clang++', '-fsanitize=address,undefined', '-Wl,-dead_strip', *map(str, objects), '-o', str(program)], check=True, timeout=300)
+            subprocess.run(['clang++', '-fsanitize=address,undefined', UNUSED, *map(str, objects), '-o', str(program)], check=True, timeout=300)
             done = subprocess.run([str(program), '60', *arguments], capture_output=True, text=True, timeout=300)
             return done.returncode, done.stdout + done.stderr
 
@@ -93,6 +95,12 @@ def main():
             code, said = run(folder / 'whole', objects.values())
             failures += code != 0
             print('FAIL' if code else 'PASS', 'kept panes:', said.strip()[:3000], flush=True)
+
+            old3ds = objects | {unit.stem: compile_unit(unit, folder / f'{unit.stem}-old3ds.o', None, '-DDUSK_OLD3DS=1')
+                                for unit in UNITS if unit.stem in ('J2DNative', 'kept_panes_test')}
+            code, said = run(folder / 'old3ds', old3ds.values())
+            failures += code != 0
+            print('FAIL' if code else 'PASS', 'kept panes of an Old 3DS:', said.strip()[:3000], flush=True)
 
             def changed(number, file, old, new, *arguments):
                 """The test with one text changed in a copy: its exit code, wrong draws and wrong checks, and what it said."""

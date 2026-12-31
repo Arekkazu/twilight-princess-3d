@@ -127,7 +127,7 @@ void runQuad(const f32 (*position)[4], const u32 (&color)[4], u32 materialColor)
 // the images are still asked for in every picture. J2DPictureEx::drawSelf:
 // repeatPicture sends the kept draw; false: the pane draws itself, then calls
 // keepPicture. `place`: the pane's number among the kept ones.
-bool repeatPicture(J2DPictureEx& pane, J2DMaterial& material, u8& place, const f32 (*context)[4]);
+bool repeatPicture(J2DPictureEx& pane, J2DMaterial& material, u16& place, const f32 (*context)[4]);
 void keepPicture(J2DPictureEx& pane, J2DMaterial& material, const f32 (*context)[4]);
 // What such a draw reads (J2DPictureEx::drawnFrom, then its material), block
 // after block, what changes most often first: compared with what the kept draw
