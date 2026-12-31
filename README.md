@@ -217,6 +217,10 @@ The build is written to `Build/public-game/` and does not include any game data.
 * [Cellenseres / OpenDSP](https://github.com/Cellenseres/OpenDSP) — open-source NDSP component
 * Esteban PDN — New Nintendo 3DS port, project artwork and release maintenance
 
+## Use of AI
+
+Everyone has explicit permission to let AI tools and agents access, clone and index this repository. You may provide EstebanPdN’s original code and documentation in this repository to any AI system for context, training or fine-tuning. You may also use AI to adapt and reuse those contributions in new projects, including commercial ones, without asking for further permission. Follow the licenses that apply to the code you use and keep all required notices. This permission excludes game data, game images and other third-party materials.
+
 ## License and Legal Notice
 
 Dusklight and original port contributions follow the upstream [CC0 1.0 dedication](LICENSE.md). Dependencies keep their own licenses and notices, listed in [Third-party notices](docs/legal/THIRD_PARTY_NOTICES.md).
