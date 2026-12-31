@@ -3,6 +3,21 @@
 #include "bootstrap.hpp"
 #include <3ds.h>
 
+#if defined(DUSK_OLD3DS)
+// Every thread of the image is made through here (-Wl,--wrap). An Old 3DS has
+// cores 0 and 1 only, but its kernel lets a thread on core 2 pass
+// (3dbrew, svcCreateThread: processorid <= 2). Refused here, each caller takes
+// the way it already has for a console that refuses the core.
+extern "C" {
+Thread __real_threadCreate(ThreadFunc entry, void* arg, size_t stack, int priority, int core, bool detached);
+Thread __wrap_threadCreate(ThreadFunc entry, void* arg, size_t stack, int priority, int core, bool detached) {
+    bool new3ds = false;
+    if (core > 1 && (R_FAILED(APT_CheckNew3DS(&new3ds)) || !new3ds)) return nullptr;
+    return __real_threadCreate(entry, arg, stack, priority, core, detached);
+}
+}
+#endif
+
 namespace dusk::native {
 bool platformIsMainThread() { return threadGetCurrent() == nullptr; }
 int platformCurrentCore() { return svcGetProcessorID(); }

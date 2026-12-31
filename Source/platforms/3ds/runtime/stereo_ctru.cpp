@@ -110,6 +110,10 @@ bool fileExists(const char* path) {
 void configure(void* target, std::uint32_t flags) {
     mainTarget = static_cast<C3D_RenderTarget*>(target);
     transfer = flags;
+#if defined(DUSK_OLD3DS)
+    OSReport("Native stereo 3D: off (Old 3DS test)\n");
+    return;
+#endif
     if (fileExists("sdmc:/3ds/zeldatp/stereo-off.txt")) {
         OSReport("Native stereo 3D: off (stereo-off.txt)\n");
         return;

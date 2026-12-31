@@ -2,13 +2,14 @@
 #include <dolphin/os.h>
 #include "aram_profile.hpp"
 #include "disc.hpp"
+#include "memory_budget.hpp"
 #include "ram_cuts.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
 namespace {
-constexpr u32 bytes=16*1024*1024,base=0x4000;
+constexpr u32 bytes=dusk::native::budget::aramBytes,base=0x4000;
 constexpr u32 tailBytes=1536*1024;
 u8* storage{};
 u8* tail{};

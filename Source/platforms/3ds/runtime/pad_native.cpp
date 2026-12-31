@@ -162,7 +162,11 @@ std::int32_t stopBenchmarkInputSampler(){
 // The native game loop publishes one stable input snapshot per picture.
 // PADRead never scans HID and applies game scripts after physical filtering.
 extern "C" BOOL PADInit() {
+#if defined(DUSK_OLD3DS)
+    initialized = hidSharedMem != nullptr; // No C-Stick: libctru leaves its service alone and reads zero.
+#else
     initialized = hidSharedMem != nullptr && irrstSharedMem != nullptr;
+#endif
     return initialized;
 }
 extern "C" u32 PADRead(PADStatus* status) {
@@ -171,7 +175,7 @@ extern "C" u32 PADRead(PADStatus* status) {
         status[port] = {};
         status[port].err = PAD_ERR_NO_CONTROLLER;
     }
-    if (!initialized || !hidSharedMem || !irrstSharedMem) return 0;
+    if (!initialized) return 0;
     circlePosition circle{}, cstick{};
 #ifdef DUSK_GAME_STARTUP
     const auto& input=dusk::native::nativeGameInput();
@@ -209,6 +213,9 @@ extern "C" u32 PADRead(PADStatus* status) {
     if(cstick.dx!=view.dx||cstick.dy!=view.dy)rod=cstick;
     dusk::native::fishing::physical={dusk::native::fishing::scale(rod.dx),dusk::native::fishing::scale(rod.dy)};
 #ifdef DUSK_GAME_STARTUP
+#if defined(DUSK_OLD3DS) // It has no ZL: SELECT is Z, and with X or Y item I or II.
+    if(keys&KEY_SELECT)keys|=KEY_ZL;
+#endif
     std::uint32_t shortcutKeys = keys;
     dusk::companion::mapItemShortcuts(shortcutKeys);
     keys = shortcutKeys;

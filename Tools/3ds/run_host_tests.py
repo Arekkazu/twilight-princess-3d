@@ -52,7 +52,7 @@ SINGLE = '''
     frame_view heap_layout layout_lookup light_history logic_pace logic_pace_property logic_trial map_base map_span
     minimap_visibility model_profile movie_clock npc_event_slot orientation_bounds packed_dump_writer paint_peak prefetch
     queued_normals ram_cuts save_repair shape_bounds spatial_visibility strip_draw sustained_view temporal_visibility
-    texture_half_policy title_probe title_prompt top_swaps tour_visual_capture vertex_order vertex_store vertex_visibility vertex_weld
+    texture_half_policy title_probe title_prompt top_swaps tour_visual_capture two_ended_pool vertex_order vertex_store vertex_visibility vertex_weld
 '''.split()
 
 # The others: name, the test file, more sources, flags, arguments. 'LOG' stands for a source

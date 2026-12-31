@@ -11,7 +11,7 @@ and keeps a reserve free.
 Measured (osGetMemRegionUsed in tour.txt, emulator; Alpha 25 on the console read the same way):
 Alpha 26 used 130,002,944 bytes, the first Alpha 27 image 128,167,936: both are this sum exactly.
 
-usage: memory_budget.py <elf> [--rsf <file with StackSize>] [--reserve BYTES]
+usage: memory_budget.py <elf> [--rsf <file with StackSize>] [--reserve BYTES] [--region BYTES]
 """
 import argparse
 import pathlib
@@ -102,9 +102,10 @@ def main():
     parser.add_argument('elf', type=pathlib.Path)
     parser.add_argument('--rsf', type=pathlib.Path)
     parser.add_argument('--reserve', type=int, default=RESERVE)
+    parser.add_argument('--region', type=int, default=REGION)
     args = parser.parse_args()
     stack = stack_size(args.rsf.read_text()) if args.rsf else STACK
-    result = budget(args.elf.read_bytes(), stack=stack, reserve=args.reserve)
+    result = budget(args.elf.read_bytes(), stack=stack, region=args.region, reserve=args.reserve)
     print(describe(result))
     return 0 if result['image_room'] >= 0 else 1
 

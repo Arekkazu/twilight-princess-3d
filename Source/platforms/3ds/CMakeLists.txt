@@ -40,6 +40,10 @@ add_link_options(-Wl,--no-enum-size-warning)
 # C++ rule that such values are nothing, and drops the writes; the GameCube's
 # compiler and clang do not. Tools/3ds/test_object_lifetimes.py.
 add_compile_options(-fno-lifetime-dse)
+option(DUSK_OLD3DS "Test build for an Old 3DS: 80 MB of memory and one core (Tools/3ds/build_old3ds_cia.sh)" OFF)
+if(DUSK_OLD3DS)
+    add_compile_definitions(DUSK_OLD3DS=1)
+endif()
 get_filename_component(DUSK_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 get_filename_component(WORKSPACE "${DUSK_ROOT}/.." ABSOLUTE)
 set(DEVKITPRO "/opt/devkitpro" CACHE PATH "Existing devkitPro installation")
@@ -481,6 +485,10 @@ target_link_options(dusklight-native PRIVATE "-specs=${dusk_3dsx_specs}"
     "-Wl,--wrap=linearFree"
     "-Wl,--wrap=linearSpaceFree"
     "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/dusklight-native.map")
+if(DUSK_OLD3DS)
+    target_link_options(dusklight-native PRIVATE "-Wl,--wrap=threadCreate" # runtime/thread_backend_ctru.cpp
+        "-Wl,--wrap=linearGetSize") # runtime/linear_heap_ctru.cpp
+endif()
 if(DUSK_EXPERIMENT_GC_SECTIONS)
     # Current devkitARM's 3dsx.specs already supplies this flag.
     target_link_options(dusklight-native PRIVATE "-Wl,--gc-sections")

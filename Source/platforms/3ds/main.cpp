@@ -581,8 +581,11 @@ int main() {
         gfxInitDefault();
         consoleInit(GFX_BOTTOM,nullptr);
         std::printf("Twilight Princess 3D\n\n");
+#if !defined(DUSK_OLD3DS)
         if (known && !isNew) std::printf("Requires New 3DS or New 2DS XL.\n");
-        else if (boot::startup.result==boot::Result::queryFailed)
+        else
+#endif
+        if (boot::startup.result==boot::Result::queryFailed)
             std::printf("Could not read the memory limit.\n");
         else std::printf("Not enough memory to start.\nApp limit: %lu MiB. Free: %lu MiB.\n",
                          (unsigned long)(boot::startup.limit>>20),(unsigned long)(boot::startup.available>>20));
@@ -612,7 +615,11 @@ int main() {
         logText("Native entry: automatic New 3DS clock and L2 requested\n");
     }
     gfxInitDefault(); gfxSet3D(false); consoleInit(GFX_BOTTOM, nullptr); graphicsReady = true;
+#if defined(DUSK_OLD3DS)
+    if (!supported) logText("Native entry: Old 3DS test, one core at 268 MHz\n");
+#else
     if (!supported) fatal("New Nintendo 3DS is required");
+#endif
 #if defined(DUSK_PICA_GAME_DRAW)
     // The lower-screen art opens saveres.arc through Disc::open. Check
     // the SD first, while the bottom console is available and before

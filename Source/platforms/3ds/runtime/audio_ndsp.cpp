@@ -135,12 +135,19 @@ Placement choosePlacement(){
     const char* at=text;
     while(*at==' '||*at=='\t'||*at=='\r'||*at=='\n')++at;
     // Anything but 1, 2 or 3 (no file, "auto", an unknown word) is auto.
-    const int want=*at>='1'&&*at<='3'?*at-'0':0;
+#if defined(DUSK_OLD3DS)
+    // Core 1 at the 30 % the RSF allows, so that the mixer, above the game on
+    // the only other core, does not stop it. audio-core.txt 2: the game's core.
+    constexpr int automatic=1;constexpr unsigned share=30;
+#else
+    constexpr int automatic=0;constexpr unsigned share=40;
+#endif
+    const int want=*at>='1'&&*at<='3'?*at-'0':automatic;
     const char* asked=want==1?"1":want==2?"2":want==3?"3":"auto";
     auto& why=placement.why;
     if(want==2){std::snprintf(why,sizeof(why),"audio-core.txt 2, as up to Alpha 14");return placement;}
     if(want==1){
-        unsigned limit=40,value=0;
+        unsigned limit=share,value=0;
         if(std::sscanf(at+1,"%u",&value)==1)limit=std::clamp(value,5u,80u);
         u32 before=0;
         const Result got=APT_GetAppCpuTimeLimit(&before);
